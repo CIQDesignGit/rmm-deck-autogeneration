@@ -30,6 +30,8 @@ import {
   AVAILABLE_RETAILERS,
   CUSTOMER_NAME,
   DEFAULT_SETUP,
+  PPT_SOURCE_REPORT,
+  PPT_WIDGETS,
   type ReportType,
   type SetupDraft,
 } from "@/data/auto-deck";
@@ -51,10 +53,11 @@ const CONTEXT_MAX = 2000;
 const SECTIONS = [
   { id: "basics", label: "Basics", step: 1 },
   { id: "scope", label: "Scope", step: 2 },
-  { id: "sources", label: "Sources", step: 3 },
-  { id: "template", label: "Template", step: 4 },
-  { id: "schedule", label: "Schedule", step: 5 },
-  { id: "delivery", label: "Delivery", step: 6 },
+  { id: "widgets", label: "Widgets", step: 3 },
+  { id: "sources", label: "Sources", step: 4 },
+  { id: "template", label: "Template", step: 5 },
+  { id: "schedule", label: "Schedule", step: 6 },
+  { id: "delivery", label: "Delivery", step: 7 },
 ] as const;
 
 export function SetupWizard() {
@@ -490,6 +493,50 @@ export function SetupWizard() {
           </FormSection>
 
           <FormSection
+            id="widgets"
+            title="Widgets in this PPT"
+            description={`Each widget on ${PPT_SOURCE_REPORT.title} becomes one slide.`}
+            complete={completion.widgets}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-ink-tertiary">
+                Source report · {PPT_WIDGETS.length} widgets included
+              </p>
+              <Link
+                href={PPT_SOURCE_REPORT.href}
+                className="text-xs font-semibold text-brand-700 hover:underline"
+              >
+                Open {PPT_SOURCE_REPORT.title}
+              </Link>
+            </div>
+            <ol className="space-y-2">
+              {PPT_WIDGETS.map((widget, index) => (
+                <li
+                  key={widget.id}
+                  className="flex gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                >
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-ink-secondary">
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-ink-primary">
+                        {widget.title}
+                      </span>
+                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-tertiary">
+                        {widget.kind}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-ink-tertiary">
+                      {widget.detail}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </FormSection>
+
+          <FormSection
             id="sources"
             title="Ally report & existing decks"
             description="Validate the Ally source and optionally attach prior decks for style."
@@ -900,6 +947,7 @@ function sectionCompletion(draft: SetupDraft): Record<string, boolean> {
   return {
     basics: Boolean(draft.name.trim()) && draft.type !== "QBR",
     scope: draft.adTypes.length > 0 && draft.retailers.length > 0,
+    widgets: true,
     sources: !draft.allyReportUrl.trim() || draft.allyValidated,
     template: !(draft.template === "mapped" && !draft.hasTemplateMapping),
     schedule: !draft.recurringEnabled

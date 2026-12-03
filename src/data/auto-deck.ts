@@ -434,6 +434,47 @@ export const SAMPLE_SLIDES = [
   },
 ];
 
+/** Widgets on the saved report that Auto Deck turns into PPT slides. */
+export const PPT_SOURCE_REPORT = {
+  title: "WBR - Amazon Core YTD Trends",
+  href: "/reports/wbr-amazon-core-ytd-trends",
+} as const;
+
+export const PPT_WIDGETS = [
+  {
+    id: "ytd-ops-category",
+    title: "YTD OPS By Category",
+    kind: "Metrics and trend",
+    detail:
+      "OPS, average selling price, glance views, conversion, category cards, and the YTD trend.",
+  },
+  {
+    id: "ops-by-brand",
+    title: "OPS By Brand",
+    kind: "Table",
+    detail: "Brand and SKU rows for OPS, average selling price, and PO fill rate.",
+  },
+  {
+    id: "top-asins",
+    title: "Top ASINs",
+    kind: "Table",
+    detail:
+      "Ranked ASINs with OPS, selling price, units ordered, shipped revenue, and units shipped.",
+  },
+  {
+    id: "campaigns-drop",
+    title: "Campaigns With Drop In Ad Spend",
+    kind: "Filtered table",
+    detail: "Campaigns with Ad Spend over $100, plus ROAS and iROAS.",
+  },
+  {
+    id: "search-ads-kpis",
+    title: "Top Search Ads KPIs",
+    kind: "KPI cards",
+    detail: "Ad Spend, Ad Sales, ROAS, iROAS, CPC, and Ad Conversions.",
+  },
+] as const;
+
 export const RUN_STEPS = [
   "Collecting data",
   "Writing takeaways",
