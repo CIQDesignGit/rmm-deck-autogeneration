@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@ciq-dev/ciq-design-system";
 import {
   CheckCircle2,
@@ -10,7 +10,6 @@ import {
   ExternalLink,
   FileUp,
   Flag,
-  Loader2,
   Maximize2,
   Plus,
   RefreshCw,
@@ -18,21 +17,7 @@ import {
 } from "lucide-react";
 import { SAMPLE_SLIDES } from "@/data/auto-deck";
 
-type GenStatus = "idle" | "generating" | "ready";
-
-const GEN_DURATION_MS = 4500;
-
-const GEN_STEPS = [
-  "Collecting Ally data",
-  "Writing takeaways",
-  "Building slides",
-  "Running number checks",
-] as const;
-
 export function PreviewTune({ setupId }: { setupId: string }) {
-  const [status, setStatus] = useState<GenStatus>("idle");
-  const [genStep, setGenStep] = useState(0);
-  const [progress, setProgress] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
   const [tab, setTab] = useState<"skills" | "prompts" | "context">("skills");
   const [prompt, setPrompt] = useState("");
@@ -53,33 +38,7 @@ export function PreviewTune({ setupId }: { setupId: string }) {
   ]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (status !== "idle") return;
-    setGenStep(0);
-    setProgress(0);
-    setStatus("generating");
-
-    const start = performance.now();
-    let frame = 0;
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / GEN_DURATION_MS);
-      setProgress(Math.round(t * 100));
-      setGenStep(Math.min(GEN_STEPS.length - 1, Math.floor(t * GEN_STEPS.length)));
-      if (t < 1) {
-        frame = window.requestAnimationFrame(tick);
-      } else {
-        setProgress(100);
-        setStatus("ready");
-      }
-    };
-
-    frame = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frame);
-  }, [status]);
-
   const slide = SAMPLE_SLIDES[slideIndex];
-  const isGenerating = status === "generating";
 
   function handleUploadSkill(file: File | undefined) {
     if (!file) return;
@@ -111,21 +70,21 @@ export function PreviewTune({ setupId }: { setupId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <StatusPill status={status} />
+          <span className="inline-flex items-center rounded-md bg-success-50 px-2 py-1 text-xs font-semibold text-success-600">
+            Ready
+          </span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <button
               type="button"
-              onClick={() => setStatus("idle")}
-              disabled={isGenerating}
-              className="inline-flex items-center gap-1.5 font-medium text-ink-secondary hover:text-ink-primary disabled:opacity-40"
+              onClick={() => setSlideIndex(0)}
+              className="inline-flex items-center gap-1.5 font-medium text-ink-secondary hover:text-ink-primary"
             >
               <RefreshCw className="size-3.5" />
               Regenerate
             </button>
             <button
               type="button"
-              disabled={isGenerating}
-              className="inline-flex items-center gap-1.5 font-medium text-ink-secondary hover:text-ink-primary disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 font-medium text-ink-secondary hover:text-ink-primary"
             >
               <ExternalLink className="size-3.5" />
               Open in Google Slides
@@ -137,15 +96,9 @@ export function PreviewTune({ setupId }: { setupId: string }) {
               View context request
             </Link>
           </div>
-          {isGenerating ? (
-            <Button size="sm" disabled>
-              Generate PPT
-            </Button>
-          ) : (
-            <Button asChild size="sm">
-              <Link href={`/auto-deck/runs/run-${setupId}`}>Generate PPT</Link>
-            </Button>
-          )}
+          <Button asChild size="sm">
+            <Link href={`/auto-deck/runs/run-${setupId}`}>Generate PPT</Link>
+          </Button>
         </div>
       </header>
 
@@ -159,29 +112,26 @@ export function PreviewTune({ setupId }: { setupId: string }) {
               <button
                 type="button"
                 className="rounded-lg border border-slate-200 p-1.5 disabled:opacity-40"
-                disabled={slideIndex === 0 || isGenerating}
+                disabled={slideIndex === 0}
                 onClick={() => setSlideIndex((i) => i - 1)}
               >
                 <ChevronLeft className="size-4" />
               </button>
               <span className="min-w-[3.5rem] px-2 text-center text-xs font-medium tabular-nums text-ink-tertiary">
-                {isGenerating ? "—" : `${slideIndex + 1} / ${SAMPLE_SLIDES.length}`}
+                {slideIndex + 1} / {SAMPLE_SLIDES.length}
               </span>
               <button
                 type="button"
                 className="rounded-lg border border-slate-200 p-1.5 disabled:opacity-40"
-                disabled={
-                  slideIndex === SAMPLE_SLIDES.length - 1 || isGenerating
-                }
+                disabled={slideIndex === SAMPLE_SLIDES.length - 1}
                 onClick={() => setSlideIndex((i) => i + 1)}
               >
                 <ChevronRight className="size-4" />
               </button>
               <button
                 type="button"
-                className="ml-1 rounded-lg border border-slate-200 p-1.5 disabled:opacity-40"
+                className="ml-1 rounded-lg border border-slate-200 p-1.5"
                 aria-label="Full screen"
-                disabled={isGenerating}
               >
                 <Maximize2 className="size-4" />
               </button>
@@ -190,17 +140,7 @@ export function PreviewTune({ setupId }: { setupId: string }) {
 
           <div className="flex min-h-0 flex-1">
             <div className="w-32 shrink-0 overflow-y-auto border-r border-slate-100 bg-slate-50/50 p-2">
-              {isGenerating
-                ? Array.from({ length: 4 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="mb-2 animate-pulse rounded-xl border border-transparent p-2"
-                    >
-                      <div className="mb-1.5 aspect-video rounded-md bg-slate-200/80" />
-                      <div className="h-2 w-3/4 rounded bg-slate-200/80" />
-                    </div>
-                  ))
-                : SAMPLE_SLIDES.map((item, index) => (
+              {SAMPLE_SLIDES.map((item, index) => (
                     <button
                       key={item.id}
                       type="button"
@@ -221,11 +161,7 @@ export function PreviewTune({ setupId }: { setupId: string }) {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col p-5">
-              {isGenerating ? (
-                <GenerationLoading stepIndex={genStep} progress={progress} />
-              ) : (
-                <>
-                  <div className="flex flex-1 flex-col rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-7 shadow-inner">
+              <div className="flex flex-1 flex-col rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-7 shadow-inner">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">
                       Slide {slideIndex + 1}
                     </p>
@@ -262,17 +198,15 @@ export function PreviewTune({ setupId }: { setupId: string }) {
                         </span>
                       ) : null}
                     </div>
-                  </div>
-                  <label className="mt-3 flex items-center gap-2 text-xs text-ink-tertiary">
-                    <input
-                      type="checkbox"
-                      checked={compare}
-                      onChange={(event) => setCompare(event.target.checked)}
-                    />
-                    Show before / after (skill edit comparison)
-                  </label>
-                </>
-              )}
+              </div>
+              <label className="mt-3 flex items-center gap-2 text-xs text-ink-tertiary">
+                <input
+                  type="checkbox"
+                  checked={compare}
+                  onChange={(event) => setCompare(event.target.checked)}
+                />
+                Show before / after (skill edit comparison)
+              </label>
             </div>
           </div>
         </section>
@@ -401,8 +335,7 @@ export function PreviewTune({ setupId }: { setupId: string }) {
                 <Button
                   size="sm"
                   className="w-full"
-                  onClick={() => setStatus("idle")}
-                  disabled={isGenerating}
+                  onClick={() => setSlideIndex(0)}
                 >
                   Save and regenerate
                 </Button>
@@ -438,121 +371,3 @@ export function PreviewTune({ setupId }: { setupId: string }) {
   );
 }
 
-function GenerationLoading({
-  stepIndex,
-  progress,
-}: {
-  stepIndex: number;
-  progress: number;
-}) {
-  return (
-    <div className="flex flex-1 flex-col justify-center gap-6 px-2">
-      <div className="mx-auto w-full max-w-md">
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50">
-            <Loader2 className="size-5 animate-spin text-brand-600" />
-          </div>
-          <div className="min-w-0 flex-1 pt-0.5">
-            <p className="text-sm font-semibold text-ink-primary">
-              Generating sample PPT
-            </p>
-            <p className="mt-0.5 text-xs text-ink-tertiary">
-              A few seconds · sample only, not sent to subscribers
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium tabular-nums text-ink-tertiary">
-            <span>{GEN_STEPS[Math.min(stepIndex, GEN_STEPS.length - 1)]}</span>
-            <span>{progress}%</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-brand-600 transition-[width] duration-100 ease-linear"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-
-        <ol className="mt-5 space-y-2">
-          {GEN_STEPS.map((label, index) => {
-            const done = index < stepIndex || progress === 100;
-            const active = index === stepIndex && progress < 100;
-            return (
-              <li
-                key={label}
-                className={[
-                  "flex items-center gap-2.5 text-xs",
-                  done
-                    ? "text-ink-secondary"
-                    : active
-                      ? "font-medium text-ink-primary"
-                      : "text-ink-tertiary",
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px]",
-                    done
-                      ? "bg-success-50 text-success-600"
-                      : active
-                        ? "bg-brand-50 text-brand-700"
-                        : "bg-slate-100 text-ink-tertiary",
-                  ].join(" ")}
-                >
-                  {done ? (
-                    <CheckCircle2 className="size-3.5" />
-                  ) : active ? (
-                    <Loader2 className="size-3 animate-spin" />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                {label}
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="mt-6 space-y-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-4">
-          <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200" />
-          <div className="h-3 w-full animate-pulse rounded bg-slate-200" />
-          <div className="h-3 w-5/6 animate-pulse rounded bg-slate-200" />
-          <div className="mt-3 flex gap-2">
-            <div className="h-5 w-16 animate-pulse rounded bg-slate-200" />
-            <div className="h-5 w-20 animate-pulse rounded bg-slate-200" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StatusPill({ status }: { status: GenStatus }) {
-  const map = {
-    ready: {
-      label: "Ready",
-      className: "bg-success-50 text-success-600",
-    },
-    generating: {
-      label: "Generating",
-      className: "bg-brand-50 text-brand-700",
-    },
-    idle: {
-      label: "Starting…",
-      className: "bg-slate-100 text-ink-secondary",
-    },
-  } as const;
-  const item = map[status];
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${item.className}`}
-    >
-      {status === "generating" || status === "idle" ? (
-        <Loader2 className="size-3 animate-spin" />
-      ) : null}
-      {item.label}
-    </span>
-  );
-}
