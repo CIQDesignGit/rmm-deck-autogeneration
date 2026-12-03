@@ -1,10 +1,37 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Button } from "@ciq-dev/ciq-design-system";
 import { StatusChip } from "@/components/auto-deck/StatusChip";
 import { AppShell } from "@/components/shell/AppShell";
 import { SCHEDULED_REPORTS } from "@/data/auto-deck";
 
-export default async function AutoDeckScheduleDetailPage({
+export default function AutoDeckScheduleDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <AppShell topBar={{ variant: "reports-home" }}>
+      <Suspense fallback={<ScheduleDetailFallback />}>
+        <ScheduleDetail params={params} />
+      </Suspense>
+    </AppShell>
+  );
+}
+
+function ScheduleDetailFallback() {
+  return (
+    <div className="flex-1 overflow-auto bg-slate-100 px-6 py-5">
+      <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="h-3 w-28 animate-pulse rounded bg-slate-200" />
+        <div className="mt-3 h-6 w-64 animate-pulse rounded bg-slate-200" />
+        <div className="mt-4 h-4 w-80 max-w-full animate-pulse rounded bg-slate-100" />
+      </div>
+    </div>
+  );
+}
+
+async function ScheduleDetail({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -14,8 +41,7 @@ export default async function AutoDeckScheduleDetailPage({
     SCHEDULED_REPORTS.find((item) => item.id === id) ?? SCHEDULED_REPORTS[0];
 
   return (
-    <AppShell topBar={{ variant: "reports-home" }}>
-      <div className="flex-1 overflow-auto bg-slate-100 px-6 py-5">
+    <div className="flex-1 overflow-auto bg-slate-100 px-6 py-5">
         <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -70,7 +96,6 @@ export default async function AutoDeckScheduleDetailPage({
             </Button>
           </div>
         </div>
-      </div>
-    </AppShell>
+    </div>
   );
 }
