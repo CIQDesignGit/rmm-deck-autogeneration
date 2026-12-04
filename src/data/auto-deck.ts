@@ -70,7 +70,7 @@ export const AD_TYPES = [
     id: "display",
     label: "Display",
     enabled: false,
-    reason: "CommerceIQ reports Display for Amazon only; not in Auto Deck Phase 1",
+    reason: "CommerceIQ reports Display for Amazon only; not in Presentations Phase 1",
   },
 ] as const;
 
@@ -286,12 +286,16 @@ export type SetupDraft = {
   customer: string;
   name: string;
   type: ReportType;
+  sourceReportId: string;
+  widgetIds: string[];
   adTypes: string[];
   retailers: string[];
   deckMode: "combined" | "separate";
   allyReportUrl: string;
   allyValidated: boolean;
   attachments: Array<{ id: string; name: string }>;
+  reportsFolderLinked: boolean;
+  reportsFolderName: string;
   template: "mapped" | "default";
   hasTemplateMapping: boolean;
   additionalContext: string;
@@ -307,17 +311,29 @@ export type SetupDraft = {
   updatedAt: string;
 };
 
+export const DEFAULT_SOURCE_REPORT_ID = "wbr-amazon-core-ytd-trends";
+
 export const DEFAULT_SETUP: SetupDraft = {
   id: "draft-new",
   customer: CUSTOMER_NAME,
   name: "",
   type: "WBR",
+  sourceReportId: DEFAULT_SOURCE_REPORT_ID,
+  widgetIds: [
+    "ytd-ops-category",
+    "ops-by-brand",
+    "top-asins",
+    "campaigns-drop",
+    "search-ads-kpis",
+  ],
   adTypes: ["search"],
   retailers: ["amazon"],
   deckMode: "combined",
   allyReportUrl: "",
   allyValidated: false,
   attachments: [],
+  reportsFolderLinked: false,
+  reportsFolderName: "",
   template: "default",
   hasTemplateMapping: false,
   additionalContext: "",
@@ -434,46 +450,266 @@ export const SAMPLE_SLIDES = [
   },
 ];
 
-/** Widgets on the saved report that Auto Deck turns into PPT slides. */
+export type PresentationWidget = {
+  id: string;
+  title: string;
+  kind: string;
+  detail: string;
+};
+
+/** Default widgets for each saved report that can become presentation slides. */
+export const REPORT_WIDGETS: Record<string, PresentationWidget[]> = {
+  "wbr-amazon-core-ytd-trends": [
+    {
+      id: "ytd-ops-category",
+      title: "YTD OPS By Category",
+      kind: "Metrics and trend",
+      detail:
+        "OPS, average selling price, glance views, conversion, category cards, and the YTD trend.",
+    },
+    {
+      id: "ops-by-brand",
+      title: "OPS By Brand",
+      kind: "Table",
+      detail:
+        "Brand and SKU rows for OPS, average selling price, and PO fill rate.",
+    },
+    {
+      id: "top-asins",
+      title: "Top ASINs",
+      kind: "Table",
+      detail:
+        "Ranked ASINs with OPS, selling price, units ordered, shipped revenue, and units shipped.",
+    },
+    {
+      id: "campaigns-drop",
+      title: "Campaigns With Drop In Ad Spend",
+      kind: "Filtered table",
+      detail: "Campaigns with Ad Spend over $100, plus ROAS and iROAS.",
+    },
+    {
+      id: "search-ads-kpis",
+      title: "Top Search Ads KPIs",
+      kind: "KPI cards",
+      detail: "Ad Spend, Ad Sales, ROAS, iROAS, CPC, and Ad Conversions.",
+    },
+  ],
+  "program-view": [
+    {
+      id: "program-overview",
+      title: "Program overview",
+      kind: "KPI cards",
+      detail: "Program OPS, spend, and ROAS versus plan.",
+    },
+    {
+      id: "program-retailers",
+      title: "Retailer mix",
+      kind: "Breakdown",
+      detail: "Contribution by retailer for the current program period.",
+    },
+    {
+      id: "program-actions",
+      title: "Recommended actions",
+      kind: "List",
+      detail: "Priority actions for CSM and brand teams this cycle.",
+    },
+  ],
+  "pk-retail-media": [
+    {
+      id: "rm-spend-sales",
+      title: "Retail media spend & sales",
+      kind: "Metrics and trend",
+      detail: "Spend, ad sales, and ROAS trend for the period.",
+    },
+    {
+      id: "rm-channel-mix",
+      title: "Channel mix",
+      kind: "Breakdown",
+      detail: "Search, DSP, and display contribution to ad sales.",
+    },
+    {
+      id: "rm-campaigns",
+      title: "Top campaigns",
+      kind: "Table",
+      detail: "Highest-spend campaigns with ROAS and conversion.",
+    },
+  ],
+  "pringles-snack-stacks": [
+    {
+      id: "brand-ops",
+      title: "Brand OPS",
+      kind: "KPI cards",
+      detail: "OPS, units, and ASP for Pringles Snack Stacks.",
+    },
+    {
+      id: "brand-asins",
+      title: "ASIN performance",
+      kind: "Table",
+      detail: "Top ASINs by OPS and conversion for the brand.",
+    },
+    {
+      id: "brand-content",
+      title: "Content scorecard",
+      kind: "Scorecard",
+      detail: "Content completeness and rating signals by ASIN.",
+    },
+  ],
+  "bfcm-weekly": [
+    {
+      id: "bfcm-pulse",
+      title: "BFCM pulse",
+      kind: "KPI cards",
+      detail: "Week-over-week OPS, traffic, and ad spend during BFCM.",
+    },
+    {
+      id: "bfcm-events",
+      title: "Event windows",
+      kind: "Timeline",
+      detail: "Peak hours and day-part performance across the event.",
+    },
+    {
+      id: "bfcm-campaigns",
+      title: "Campaign movers",
+      kind: "Table",
+      detail: "Campaigns with the largest spend and ROAS swings.",
+    },
+  ],
+  "category-health": [
+    {
+      id: "cat-health-score",
+      title: "Category health score",
+      kind: "Scorecard",
+      detail: "Composite health across availability, content, and conversion.",
+    },
+    {
+      id: "cat-share",
+      title: "Share of category",
+      kind: "Breakdown",
+      detail: "Brand share of OPS within the tracked category.",
+    },
+    {
+      id: "cat-gaps",
+      title: "Gap opportunities",
+      kind: "List",
+      detail: "Availability and content gaps ranked by impact.",
+    },
+  ],
+  "ad-efficiency": [
+    {
+      id: "eff-roas",
+      title: "Efficiency overview",
+      kind: "KPI cards",
+      detail: "ROAS, CPC, CPA, and spend efficiency versus last period.",
+    },
+    {
+      id: "eff-waste",
+      title: "Spend waste",
+      kind: "Table",
+      detail: "Keywords and campaigns with high spend and weak return.",
+    },
+    {
+      id: "eff-actions",
+      title: "Bid recommendations",
+      kind: "List",
+      detail: "Suggested bid and budget moves from the optimizer.",
+    },
+  ],
+  "asp-watchlist": [
+    {
+      id: "asp-trend",
+      title: "ASP trend",
+      kind: "Metrics and trend",
+      detail: "Average selling price movement versus prior period.",
+    },
+    {
+      id: "asp-skus",
+      title: "SKU watchlist",
+      kind: "Table",
+      detail: "SKUs with the largest ASP drops or increases.",
+    },
+    {
+      id: "asp-alerts",
+      title: "Pricing alerts",
+      kind: "List",
+      detail: "Competitive and promo-driven ASP alerts to review.",
+    },
+  ],
+  "share-of-voice": [
+    {
+      id: "sov-overview",
+      title: "Share of voice overview",
+      kind: "KPI cards",
+      detail: "Branded and category SOV versus competitors.",
+    },
+    {
+      id: "sov-keywords",
+      title: "Keyword SOV movers",
+      kind: "Table",
+      detail: "Keywords gaining or losing share of voice this period.",
+    },
+    {
+      id: "sov-competitors",
+      title: "Competitor comparison",
+      kind: "Breakdown",
+      detail: "SOV split across key competitors in the category.",
+    },
+  ],
+};
+
+/** Extra widgets users can add beyond the selected report's defaults. */
+export const ADDABLE_WIDGETS: PresentationWidget[] = [
+  {
+    id: "exec-summary-slide",
+    title: "Executive summary",
+    kind: "Narrative",
+    detail: "AI-written summary slide synthesizing included widgets.",
+  },
+  {
+    id: "budget-pacing",
+    title: "Budget pacing",
+    kind: "Metrics",
+    detail: "Pacing versus plan with optimizer actions called out.",
+  },
+  {
+    id: "dsp-overview",
+    title: "DSP overview",
+    kind: "KPI cards",
+    detail: "DSP spend, reach, ROAS, and CPA for the period.",
+  },
+  {
+    id: "recommended-actions",
+    title: "Recommended actions",
+    kind: "List",
+    detail: "Prioritized next steps for the business review.",
+  },
+  {
+    id: "appendix-definitions",
+    title: "Appendix · definitions",
+    kind: "Reference",
+    detail: "Metric definitions used across the presentation.",
+  },
+];
+
+export function getReportWidgets(reportId: string): PresentationWidget[] {
+  return REPORT_WIDGETS[reportId] ?? REPORT_WIDGETS[DEFAULT_SOURCE_REPORT_ID];
+}
+
+export function getWidgetById(id: string): PresentationWidget | undefined {
+  for (const widgets of Object.values(REPORT_WIDGETS)) {
+    const match = widgets.find((widget) => widget.id === id);
+    if (match) return match;
+  }
+  return ADDABLE_WIDGETS.find((widget) => widget.id === id);
+}
+
+/** @deprecated Prefer REPORT_WIDGETS / getReportWidgets */
 export const PPT_SOURCE_REPORT = {
   title: "WBR - Amazon Core YTD Trends",
   href: "/reports/wbr-amazon-core-ytd-trends",
 } as const;
 
-export const PPT_WIDGETS = [
-  {
-    id: "ytd-ops-category",
-    title: "YTD OPS By Category",
-    kind: "Metrics and trend",
-    detail:
-      "OPS, average selling price, glance views, conversion, category cards, and the YTD trend.",
-  },
-  {
-    id: "ops-by-brand",
-    title: "OPS By Brand",
-    kind: "Table",
-    detail: "Brand and SKU rows for OPS, average selling price, and PO fill rate.",
-  },
-  {
-    id: "top-asins",
-    title: "Top ASINs",
-    kind: "Table",
-    detail:
-      "Ranked ASINs with OPS, selling price, units ordered, shipped revenue, and units shipped.",
-  },
-  {
-    id: "campaigns-drop",
-    title: "Campaigns With Drop In Ad Spend",
-    kind: "Filtered table",
-    detail: "Campaigns with Ad Spend over $100, plus ROAS and iROAS.",
-  },
-  {
-    id: "search-ads-kpis",
-    title: "Top Search Ads KPIs",
-    kind: "KPI cards",
-    detail: "Ad Spend, Ad Sales, ROAS, iROAS, CPC, and Ad Conversions.",
-  },
-] as const;
+/** @deprecated Prefer getReportWidgets */
+export const PPT_WIDGETS = REPORT_WIDGETS[DEFAULT_SOURCE_REPORT_ID];
 
 export const RUN_STEPS = [
   "Collecting data",

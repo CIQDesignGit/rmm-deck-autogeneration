@@ -45,7 +45,9 @@ async function ScheduleDetail({
         <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs text-ink-tertiary">Scheduled report</p>
+              <p className="text-xs text-ink-tertiary">
+                Scheduled presentation
+              </p>
               <h1 className="mt-1 text-xl font-semibold text-ink-primary">
                 {schedule.name}
               </h1>
@@ -64,7 +66,7 @@ async function ScheduleDetail({
               </Button>
               <Button asChild size="sm">
                 <Link href={`/auto-deck/${schedule.id}/preview`}>
-                  Generate preview
+                  Preview presentation
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">

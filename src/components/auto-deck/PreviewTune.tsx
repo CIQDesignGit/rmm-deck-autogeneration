@@ -59,11 +59,11 @@ export function PreviewTune({ setupId }: { setupId: string }) {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700">
-            Auto Deck · Preview & tune
+            Presentation · Review
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-semibold tracking-tight text-ink-primary">
-              Sample deck
+              Sample presentation
             </h1>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-600">
               <span className="size-1.5 rounded-full bg-success-600" />
@@ -97,7 +97,9 @@ export function PreviewTune({ setupId }: { setupId: string }) {
           </div>
           <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden />
           <Button asChild size="sm">
-            <Link href={`/auto-deck/runs/run-${setupId}`}>Generate PPT</Link>
+            <Link href={`/auto-deck/runs/run-${setupId}`}>
+              Export presentation
+            </Link>
           </Button>
         </div>
       </header>

@@ -141,18 +141,18 @@ export function AutoDeckSchedules() {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <PageHero
-        eyebrow={`${CUSTOMER_NAME} · PPT generation`}
-        title="Auto Deck"
-        description="Ask for a PPT and Auto Deck builds it from your Ally report — one combined deck across the retailers you choose, even though this workspace defaults to Amazon US."
+        eyebrow={`${CUSTOMER_NAME} · Presentations`}
+        title="Presentations"
+        description="Turn your Ally report into a shareable presentation — one combined file across the retailers you choose, even though this workspace defaults to Amazon US."
         actions={
           <>
             <Button asChild variant="outline" size="sm">
-              <Link href="/auto-deck/sample">View sample PPT</Link>
+              <Link href="/auto-deck/sample">View sample presentation</Link>
             </Button>
             <Button asChild size="sm">
               <Link href="/auto-deck/setup">
                 <Presentation className="size-4" />
-                Generate PPT
+                Create presentation
               </Link>
             </Button>
           </>
@@ -163,9 +163,9 @@ export function AutoDeckSchedules() {
         <div className="flex gap-1">
           {(
             [
-              ["schedules", "Scheduled PPTs", rows.length],
+              ["schedules", "Scheduled presentations", rows.length],
               ["drafts", "Drafts", drafts.length],
-              ["past", "Past PPTs", PAST_DECKS.length],
+              ["past", "Past presentations", PAST_DECKS.length],
             ] as const
           ).map(([id, label, count]) => (
             <button
@@ -197,8 +197,8 @@ export function AutoDeckSchedules() {
               <input
                 value={pastQuery}
                 onChange={(event) => setPastQuery(event.target.value)}
-                placeholder="Search past PPTs"
-                aria-label="Search past PPTs"
+                placeholder="Search past presentations"
+                aria-label="Search past presentations"
                 className="h-8 w-48 rounded-md border border-slate-200 bg-white pr-3 pl-8 text-xs text-ink-primary outline-none placeholder:text-ink-tertiary focus:border-brand-400 sm:w-56"
               />
             </label>
@@ -276,14 +276,15 @@ export function AutoDeckSchedules() {
         drafts.length === 0 ? (
           <div className="px-6 py-14 text-center">
             <p className="mx-auto max-w-md text-sm leading-6 text-ink-secondary">
-              Saved PPT setups that aren&apos;t scheduled yet appear here. Start
-              Generate PPT to create a draft you can resume anytime.
+              Saved presentation setups that aren&apos;t scheduled yet appear
+              here. Create a presentation to save a draft you can resume
+              anytime.
             </p>
             <div className="mt-5">
               <Button asChild size="sm">
                 <Link href="/auto-deck/setup">
                   <Presentation className="size-4" />
-                  Generate PPT
+                  Create presentation
                 </Link>
               </Button>
             </div>
@@ -371,7 +372,7 @@ export function AutoDeckSchedules() {
                       colSpan={5}
                       className="px-5 py-10 text-center text-sm text-ink-tertiary"
                     >
-                      No past PPTs match this search or filter.
+                      No past presentations match this search or filter.
                     </td>
                   </tr>
                 ) : null}
@@ -397,8 +398,8 @@ export function AutoDeckSchedules() {
               Delete schedule?
             </h3>
             <p className="mt-2 text-sm leading-5 text-ink-secondary">
-              This removes the schedule and stops future runs. Past decks are
-              kept.
+              This removes the schedule and stops future runs. Past
+              presentations are kept.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <Button
@@ -427,22 +428,22 @@ function EmptySchedules() {
   return (
     <div className="px-6 py-14 text-center">
       <p className="mx-auto max-w-md text-sm leading-6 text-ink-secondary">
-        Generate a PPT from your Ally report once, or schedule it on cadence.
-        Select multiple retailers to produce one combined deck — not a separate
-        PPT per retailer.
+        Create a presentation from your Ally report once, or schedule it on
+        cadence. Select multiple retailers to produce one combined presentation
+        — not a separate file per retailer.
       </p>
       <div className="mt-5 flex items-center justify-center gap-3">
         <Button asChild size="sm">
           <Link href="/auto-deck/setup">
             <Presentation className="size-4" />
-            Generate PPT
+            Create presentation
           </Link>
         </Button>
         <Link
           href="/auto-deck/sample"
           className="text-sm font-medium text-brand-700 hover:underline"
         >
-          View sample PPT
+          View sample presentation
         </Link>
       </div>
     </div>

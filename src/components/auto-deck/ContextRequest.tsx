@@ -21,7 +21,7 @@ export function ContextRequest({ setupId }: { setupId: string }) {
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700">
-            Auto Deck · Context request
+            Presentation · Context
           </p>
           <h1 className="mt-1 text-xl font-semibold tracking-tight text-ink-primary">
             Kellanova WBR — Core Search + DSP
@@ -59,7 +59,7 @@ export function ContextRequest({ setupId }: { setupId: string }) {
             {[
               "Standing notes from setup (last edited Dec 01)",
               "Prior skill file: Kellanova WBR voice v3",
-              "Last generated deck: Nov 24–30",
+              "Last exported presentation: Nov 24–30",
             ].map((item) => (
               <li
                 key={item}

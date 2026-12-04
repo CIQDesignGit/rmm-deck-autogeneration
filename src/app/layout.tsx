@@ -9,9 +9,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RMM Auto Deck Creation",
+  title: "RMM Presentations",
   description:
-    "AI-generated deck creation to combine presentations across retailers.",
+    "Create shareable presentations from Ally reports across retailers.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

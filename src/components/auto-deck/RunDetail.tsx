@@ -47,7 +47,7 @@ export function RunDetail({ runId }: { runId: string }) {
     <div className="flex flex-1 flex-col overflow-hidden bg-slate-100">
       <header className="border-b border-slate-200 bg-white px-6 py-5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700">
-          Auto Deck · Run {runId}
+          Presentation · Run {runId}
         </p>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -166,7 +166,7 @@ export function RunDetail({ runId }: { runId: string }) {
             <ul className="mt-3 space-y-2">
               <OutputRow
                 icon={ExternalLink}
-                label="Draft deck (Google Slides)"
+                label="Draft presentation (Google Slides)"
                 href="#"
               />
               <OutputRow icon={FileText} label="Run log" muted="Collapsed" />
@@ -213,7 +213,7 @@ export function RunDetail({ runId }: { runId: string }) {
           )}
           <Button asChild variant="outline" size="sm">
             <Link href={`/auto-deck/${runId.replace(/^run-/, "")}/preview`}>
-              Open preview
+              Preview presentation
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm">

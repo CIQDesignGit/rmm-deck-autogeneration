@@ -14,27 +14,28 @@ import {
   Switch,
 } from "@ciq-dev/ciq-design-system";
 import {
-  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronRight,
   FileUp,
   FolderOpen,
   Info,
-  Link2,
   Plus,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
-  AD_TYPES,
+  ADDABLE_WIDGETS,
   AVAILABLE_RETAILERS,
   CUSTOMER_NAME,
   DEFAULT_SETUP,
-  PPT_SOURCE_REPORT,
-  PPT_WIDGETS,
+  DEFAULT_SOURCE_REPORT_ID,
+  getReportWidgets,
+  getWidgetById,
   type ReportType,
   type SetupDraft,
 } from "@/data/auto-deck";
+import { SAVED_REPORTS } from "@/data/saved-reports";
 import {
   createSetup,
   duplicateSetup,
@@ -51,11 +52,11 @@ import {
 const CONTEXT_MAX = 2000;
 
 const SECTIONS = [
-  { id: "basics", label: "Basics", step: 1 },
-  { id: "scope", label: "Scope", step: 2 },
-  { id: "widgets", label: "Widgets", step: 3 },
-  { id: "sources", label: "Sources", step: 4 },
-  { id: "template", label: "Template", step: 5 },
+  { id: "report", label: "Report", step: 1 },
+  { id: "widgets", label: "Widgets", step: 2 },
+  { id: "basics", label: "Basics", step: 3 },
+  { id: "scope", label: "Scope", step: 4 },
+  { id: "examples", label: "Examples", step: 5 },
   { id: "schedule", label: "Schedule", step: 6 },
   { id: "delivery", label: "Delivery", step: 7 },
 ] as const;
@@ -67,8 +68,9 @@ export function SetupWizard() {
   const [savedFlash, setSavedFlash] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [hydrated, setHydrated] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>("basics");
+  const [activeSection, setActiveSection] = useState<string>("report");
   const [previewError, setPreviewError] = useState<string[] | null>(null);
+  const [addingWidget, setAddingWidget] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -127,6 +129,33 @@ export function SetupWizard() {
 
   const completion = useMemo(() => sectionCompletion(draft), [draft]);
   const doneCount = SECTIONS.filter((s) => completion[s.id]).length;
+  const sourceReport =
+    SAVED_REPORTS.find((report) => report.id === draft.sourceReportId) ??
+    SAVED_REPORTS[0];
+  const selectedWidgets = draft.widgetIds
+    .map((id) => getWidgetById(id))
+    .filter((widget): widget is NonNullable<typeof widget> => Boolean(widget));
+  const availableToAdd = [
+    ...getReportWidgets(draft.sourceReportId),
+    ...ADDABLE_WIDGETS,
+  ].filter(
+    (widget, index, all) =>
+      all.findIndex((item) => item.id === widget.id) === index &&
+      !draft.widgetIds.includes(widget.id),
+  );
+
+  function selectSourceReport(reportId: string) {
+    const report = SAVED_REPORTS.find((item) => item.id === reportId);
+    const widgets = getReportWidgets(reportId);
+    setDraft((current) => ({
+      ...current,
+      sourceReportId: reportId,
+      widgetIds: widgets.map((widget) => widget.id),
+      name: current.name.trim() ? current.name : (report?.title ?? ""),
+    }));
+    setPreviewError(null);
+    setAddingWidget(false);
+  }
 
   function handleSave() {
     const next = saveSetup(draft);
@@ -151,13 +180,19 @@ export function SetupWizard() {
     router.push(`/auto-deck/${withVersion.id}/preview`);
   }
 
-  function validateAlly() {
-    const url = draft.allyReportUrl.trim();
-    const ok =
-      url.includes("commerceiq") ||
-      url.includes("ally") ||
-      url.startsWith("http");
-    update("allyValidated", ok && url.length > 8);
+  function linkReportsFolder() {
+    update("reportsFolderLinked", true);
+    update(
+      "reportsFolderName",
+      `${CUSTOMER_NAME} · Reports library`,
+    );
+  }
+
+  function addExample(name: string) {
+    update("attachments", [
+      ...draft.attachments,
+      { id: `file-${Date.now()}`, name },
+    ]);
   }
 
   function addEmails(raw: string) {
@@ -199,14 +234,14 @@ export function SetupWizard() {
         <div className="flex flex-wrap items-start justify-between gap-3 px-6 py-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700">
-              Auto Deck · Generate PPT · v{draft.version}
+              Presentation · Setup · v{draft.version}
             </p>
             <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-ink-primary">
-              {draft.name || "Generate PPT from Ally report"}
+              {draft.name || "Create presentation from report"}
             </h1>
             <p className="mt-1 text-sm text-ink-tertiary">
-              One combined PPT across the retailers you select · save anytime ·
-              preview before you schedule
+              One combined presentation across the retailers you select · save
+              anytime · preview before you schedule
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +259,7 @@ export function SetupWizard() {
               onClick={handleSaveAndPreview}
               className="gap-1.5"
             >
-              Generate PPT preview
+              Preview presentation
               <ChevronRight className="size-4" />
             </Button>
           </div>
@@ -289,19 +324,169 @@ export function SetupWizard() {
       >
         <div className="mx-auto max-w-3xl space-y-8">
           <FormSection
+            id="report"
+            title="Source report"
+            description="Choose the Ally report this presentation should be built from."
+            complete={completion.report}
+          >
+            <div className="space-y-2">
+              {SAVED_REPORTS.map((report) => {
+                const selected = draft.sourceReportId === report.id;
+                const widgetCount = getReportWidgets(report.id).length;
+                return (
+                  <button
+                    key={report.id}
+                    type="button"
+                    onClick={() => selectSourceReport(report.id)}
+                    className={[
+                      "flex w-full items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors",
+                      selected
+                        ? "border-brand-600 bg-brand-50/60 ring-1 ring-brand-600/15"
+                        : "border-slate-200 bg-white hover:border-slate-300",
+                    ].join(" ")}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-ink-primary">
+                        {report.title}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-tertiary">
+                        Updated {report.modifiedOn} · {widgetCount} widgets
+                      </span>
+                    </span>
+                    {selected ? (
+                      <Check
+                        className="mt-0.5 size-4 shrink-0 text-brand-700"
+                        strokeWidth={2.5}
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {sourceReport.href ? (
+              <Link
+                href={sourceReport.href}
+                className="inline-flex text-xs font-semibold text-brand-700 hover:underline"
+              >
+                Open {sourceReport.title}
+              </Link>
+            ) : null}
+          </FormSection>
+
+          <FormSection
+            id="widgets"
+            title="Widgets in this presentation"
+            description={`Each selected widget from ${sourceReport.title} becomes a slide. Add more if you need them.`}
+            complete={completion.widgets}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-ink-tertiary">
+                {selectedWidgets.length === 1
+                  ? "1 widget included"
+                  : `${selectedWidgets.length} widgets included`}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setAddingWidget((open) => !open)}
+                disabled={availableToAdd.length === 0 && !addingWidget}
+              >
+                <Plus className="size-3.5" />
+                Add widget
+              </Button>
+            </div>
+
+            {addingWidget ? (
+              <div className="space-y-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-3">
+                <p className="text-xs font-medium text-ink-secondary">
+                  Choose a widget to include
+                </p>
+                {availableToAdd.length === 0 ? (
+                  <p className="text-xs text-ink-tertiary">
+                    All available widgets are already included.
+                  </p>
+                ) : (
+                  availableToAdd.map((widget) => (
+                    <button
+                      key={widget.id}
+                      type="button"
+                      onClick={() => {
+                        update("widgetIds", [...draft.widgetIds, widget.id]);
+                        setAddingWidget(false);
+                      }}
+                      className="flex w-full items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left hover:border-brand-300"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-ink-primary">
+                          {widget.title}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-ink-tertiary">
+                          {widget.kind} · {widget.detail}
+                        </span>
+                      </span>
+                      <Plus className="mt-0.5 size-4 shrink-0 text-brand-700" />
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
+
+            {selectedWidgets.length === 0 ? (
+              <Callout tone="warning">
+                Select at least one widget to include in the presentation.
+              </Callout>
+            ) : (
+              <ol className="space-y-2">
+                {selectedWidgets.map((widget, index) => (
+                  <li
+                    key={widget.id}
+                    className="flex gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                  >
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-ink-secondary">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-ink-primary">
+                          {widget.title}
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-tertiary">
+                          {widget.kind}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-ink-tertiary">
+                        {widget.detail}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${widget.title}`}
+                      className="shrink-0 rounded-md p-1 text-ink-tertiary hover:bg-slate-100 hover:text-ink-secondary"
+                      onClick={() =>
+                        update(
+                          "widgetIds",
+                          draft.widgetIds.filter((id) => id !== widget.id),
+                        )
+                      }
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </FormSection>
+
+          <FormSection
             id="basics"
             title="Basics"
-            description="Name the schedule and choose the review cadence."
+            description="Name the presentation and choose the review cadence."
             complete={completion.basics}
           >
             <div>
-              <FieldLabel hint="Scoped to the current customer workspace.">
-                Customer
-              </FieldLabel>
-              <Input value={draft.customer} disabled />
-            </div>
-            <div>
-              <FieldLabel required>Report name</FieldLabel>
+              <FieldLabel required>Presentation name</FieldLabel>
               <Input
                 value={draft.name}
                 placeholder="e.g. Kellanova WBR — Core Search + DSP"
@@ -310,7 +495,7 @@ export function SetupWizard() {
             </div>
             <div>
               <FieldLabel required hint="QBR arrives in a later phase.">
-                Report type
+                Presentation type
               </FieldLabel>
               <div className="grid gap-2 sm:grid-cols-3">
                 {(["WBR", "MBR", "QBR"] as ReportType[]).map((type) => {
@@ -340,19 +525,19 @@ export function SetupWizard() {
           <FormSection
             id="scope"
             title="Scope"
-            description="This workspace defaults to Amazon US — add retailers here to generate one PPT across all of them."
+            description="This workspace defaults to Amazon US — add retailers here to build one presentation across all of them."
             complete={completion.scope}
           >
             <div>
               <FieldLabel
                 required
-                hint="Amazon US is preselected from the workspace. Select additional retailers for a single cross-retailer PPT."
+                hint="Amazon US is preselected from the workspace. Select additional retailers for a single cross-retailer presentation."
               >
-                Retailers in this PPT
+                Retailers in this presentation
               </FieldLabel>
               <Callout tone="info">
-                Auto Deck generates <strong>one combined PPT</strong> across the
-                retailers you select — not a separate deck per retailer.
+                You get <strong>one combined presentation</strong> across the
+                retailers you select — not a separate file per retailer.
               </Callout>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {AVAILABLE_RETAILERS.map((retailer) => {
@@ -377,7 +562,6 @@ export function SetupWizard() {
                             ? draft.retailers.filter((id) => id !== retailer.id)
                             : [...draft.retailers, retailer.id];
                           update("retailers", next);
-                          if (next.length > 1) update("deckMode", "combined");
                         }}
                       />
                       <span className="min-w-0">
@@ -394,7 +578,7 @@ export function SetupWizard() {
                         <span className="mt-0.5 block text-xs text-ink-tertiary">
                           {isWorkspaceDefault
                             ? "Included from Amazon US workspace"
-                            : "Add to include in the same PPT"}
+                            : "Add to include in the same presentation"}
                         </span>
                       </span>
                     </label>
@@ -406,8 +590,8 @@ export function SetupWizard() {
                   {draft.retailers.length === 0
                     ? "Select at least one retailer."
                     : draft.retailers.length === 1
-                      ? "1 retailer selected — add more for a cross-retailer PPT."
-                      : `${draft.retailers.length} retailers · one combined PPT`}
+                      ? "1 retailer selected — add more for a cross-retailer presentation."
+                      : `${draft.retailers.length} retailers · one combined presentation`}
                 </p>
                 <button
                   type="button"
@@ -417,168 +601,87 @@ export function SetupWizard() {
                       "retailers",
                       AVAILABLE_RETAILERS.map((r) => r.id),
                     );
-                    update("deckMode", "combined");
                   }}
                 >
                   Select all retailers
                 </button>
               </div>
             </div>
-            <div>
-              <FieldLabel required>Ad types</FieldLabel>
-              <div className="space-y-2">
-                {AD_TYPES.map((ad) => {
-                  const checked = draft.adTypes.includes(ad.id);
-                  return (
-                    <label
-                      key={ad.id}
-                      className={[
-                        "flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
-                        ad.enabled
-                          ? checked
-                            ? "border-brand-600 bg-brand-50/60"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                          : "cursor-not-allowed border-slate-100 bg-slate-50 opacity-70",
-                      ].join(" ")}
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        disabled={!ad.enabled}
-                        checked={checked}
-                        onChange={() => {
-                          if (!ad.enabled) return;
-                          update(
-                            "adTypes",
-                            checked
-                              ? draft.adTypes.filter((id) => id !== ad.id)
-                              : [...draft.adTypes, ad.id],
-                          );
-                        }}
-                      />
-                      <span>
-                        <span className="block text-sm font-semibold text-ink-primary">
-                          {ad.label}
-                        </span>
-                        {ad.reason ? (
-                          <span className="mt-0.5 block text-xs text-ink-tertiary">
-                            {ad.reason}
-                          </span>
-                        ) : null}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <FieldLabel hint="Combined is recommended when more than one retailer is selected.">
-                Deck mode
-              </FieldLabel>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <ChoiceCard
-                  selected={draft.deckMode === "combined"}
-                  title="One combined PPT"
-                  description="Single deck covering every selected retailer and ad type"
-                  onClick={() => update("deckMode", "combined")}
-                />
-                <ChoiceCard
-                  selected={draft.deckMode === "separate"}
-                  title="Separate PPTs"
-                  description="One deck per ad type or retailer group"
-                  onClick={() => update("deckMode", "separate")}
-                />
-              </div>
-            </div>
           </FormSection>
 
           <FormSection
-            id="widgets"
-            title="Widgets in this PPT"
-            description={`Each widget on ${PPT_SOURCE_REPORT.title} becomes one slide.`}
-            complete={completion.widgets}
+            id="examples"
+            title="Examples to learn from"
+            description="Share past presentations and report folders so the output matches your voice, structure, and slide order."
+            complete={completion.examples}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-ink-tertiary">
-                Source report · {PPT_WIDGETS.length} widgets included
-              </p>
-              <Link
-                href={PPT_SOURCE_REPORT.href}
-                className="text-xs font-semibold text-brand-700 hover:underline"
-              >
-                Open {PPT_SOURCE_REPORT.title}
-              </Link>
-            </div>
-            <ol className="space-y-2">
-              {PPT_WIDGETS.map((widget, index) => (
-                <li
-                  key={widget.id}
-                  className="flex gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3"
-                >
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-ink-secondary">
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-ink-primary">
-                        {widget.title}
-                      </span>
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-tertiary">
-                        {widget.kind}
-                      </span>
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-ink-tertiary">
-                      {widget.detail}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </FormSection>
+            <Callout tone="info">
+              <div className="flex items-start gap-2">
+                <Sparkles className="mt-0.5 size-3.5 shrink-0" />
+                <p>
+                  The more examples you provide, the closer the presentation
+                  matches how your team already writes and structures reviews.
+                  Linking a reports folder is the fastest path.
+                </p>
+              </div>
+            </Callout>
 
-          <FormSection
-            id="sources"
-            title="Ally report & existing decks"
-            description="Validate the Ally source and optionally attach prior decks for style."
-            complete={completion.sources}
-          >
-            <div>
-              <FieldLabel hint="Optional — paste an Ally URL to validate coverage.">
-                Ally report link
-              </FieldLabel>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Link2 className="pointer-events-none absolute top-2.5 left-3 size-4 text-ink-tertiary" />
-                  <Input
-                    className="pl-9"
-                    value={draft.allyReportUrl}
-                    placeholder="Paste Ally report URL"
-                    onChange={(event) => {
-                      update("allyReportUrl", event.target.value);
-                      update("allyValidated", false);
-                    }}
-                  />
+            <div className="rounded-xl border border-brand-200 bg-brand-50/40 px-4 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink-primary">
+                    Link a reports folder
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-ink-secondary">
+                    Point us at the customer&apos;s reports library — we&apos;ll
+                    learn from the presentations and reports already there.
+                  </p>
+                  {draft.reportsFolderLinked ? (
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-success-600">
+                      <CheckCircle2 className="size-3.5" />
+                      Learning from {draft.reportsFolderName}
+                    </p>
+                  ) : null}
                 </div>
-                <Button variant="outline" size="sm" onClick={validateAlly}>
-                  Validate
-                </Button>
+                {draft.reportsFolderLinked ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      update("reportsFolderLinked", false);
+                      update("reportsFolderName", "");
+                    }}
+                  >
+                    Unlink
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={linkReportsFolder}
+                  >
+                    <FolderOpen className="size-4" />
+                    Link reports folder
+                  </Button>
+                )}
               </div>
-              {draft.allyValidated ? (
-                <p className="mt-2 text-xs font-medium text-success-600">
-                  Resolved for {CUSTOMER_NAME}. Detected sources:{" "}
-                  {draft.adTypes.join(", ") || "none"} · retailers{" "}
-                  {draft.retailers.length}.
-                </p>
-              ) : draft.allyReportUrl ? (
-                <p className="mt-2 text-xs text-ink-tertiary">
-                  Validate to confirm this report belongs to {CUSTOMER_NAME}.
-                </p>
-              ) : null}
             </div>
+
             <div>
-              <FieldLabel hint="Optional — helps the agent match voice and structure.">
-                Existing decks
+              <FieldLabel hint="Attach as many past decks as you can — voice, chart order, and takeaway style all improve with more references.">
+                Example presentations
               </FieldLabel>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-ink-tertiary">
+                  {draft.attachments.length === 0
+                    ? "No examples yet — add a few strong references."
+                    : draft.attachments.length < 3
+                      ? `${draft.attachments.length} example${draft.attachments.length === 1 ? "" : "s"} · add more for a better match`
+                      : `${draft.attachments.length} examples linked · great coverage`}
+                </p>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -586,17 +689,11 @@ export function SetupWizard() {
                   size="sm"
                   className="gap-1.5"
                   onClick={() =>
-                    update("attachments", [
-                      ...draft.attachments,
-                      {
-                        id: `file-${Date.now()}`,
-                        name: "Prior_WBR_Nov2026.pptx",
-                      },
-                    ])
+                    addExample(`Prior_WBR_${draft.attachments.length + 1}.pptx`)
                   }
                 >
                   <FolderOpen className="size-4" />
-                  Google Drive picker
+                  Add from Drive
                 </Button>
                 <Button
                   type="button"
@@ -604,13 +701,9 @@ export function SetupWizard() {
                   size="sm"
                   className="gap-1.5"
                   onClick={() =>
-                    update("attachments", [
-                      ...draft.attachments,
-                      {
-                        id: `file-${Date.now()}`,
-                        name: "Uploaded_template.pdf",
-                      },
-                    ])
+                    addExample(
+                      `Uploaded_example_${draft.attachments.length + 1}.pdf`,
+                    )
                   }
                 >
                   <FileUp className="size-4" />
@@ -644,55 +737,17 @@ export function SetupWizard() {
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              ) : (
+                <p className="mt-3 rounded-xl border border-dashed border-slate-200 px-3.5 py-3 text-xs leading-5 text-ink-tertiary">
+                  Tip: past WBRs and MBRs for this customer are the best
+                  teachers — even 2–3 strong examples help.
+                </p>
+              )}
             </div>
-          </FormSection>
 
-          <FormSection
-            id="template"
-            title="Template & context"
-            description="Pick a template and add standing notes the agent should always know."
-            complete={completion.template}
-          >
             <div>
-              <FieldLabel>Template</FieldLabel>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <ChoiceCard
-                  selected={draft.template === "mapped"}
-                  title="Customer mapped template"
-                  description={`Use ${CUSTOMER_NAME}'s mapped layout`}
-                  onClick={() => update("template", "mapped")}
-                />
-                <ChoiceCard
-                  selected={draft.template === "default"}
-                  title="Default CommerceIQ template"
-                  description="Standard chart and slide order"
-                  onClick={() => update("template", "default")}
-                />
-              </div>
-              {!draft.hasTemplateMapping && draft.template === "mapped" ? (
-                <div className="mt-3">
-                  <Callout tone="warning">
-                    <div className="flex items-start gap-2">
-                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                      <div>
-                        No template mapping exists for {CUSTOMER_NAME}.{" "}
-                        <button
-                          type="button"
-                          className="font-semibold underline"
-                          onClick={() => update("hasTemplateMapping", true)}
-                        >
-                          Request mapping
-                        </button>
-                      </div>
-                    </div>
-                  </Callout>
-                </div>
-              ) : null}
-            </div>
-            <div>
-              <FieldLabel hint="Promos, stock issues, events — carried into every run.">
-                Additional context / standing notes
+              <FieldLabel hint="Optional — promos, stock issues, or standing notes the agent should always know.">
+                Standing notes
               </FieldLabel>
               <textarea
                 value={draft.additionalContext}
@@ -701,7 +756,7 @@ export function SetupWizard() {
                   update("additionalContext", event.target.value)
                 }
                 rows={4}
-                placeholder="Promos, stock issues, events the agent should always know…"
+                placeholder="Anything the agent should always know when writing this presentation…"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-brand-400"
               />
               <p className="mt-1 text-right text-xs tabular-nums text-ink-tertiary">
@@ -713,7 +768,7 @@ export function SetupWizard() {
           <FormSection
             id="schedule"
             title="Schedule"
-            description="Optional — turn on to run this PPT on a recurring cadence."
+            description="Optional — turn on to run this presentation on a recurring cadence."
             complete={completion.schedule}
           >
             <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
@@ -722,7 +777,7 @@ export function SetupWizard() {
                   Recurring schedule
                 </span>
                 <span className="mt-0.5 block text-xs text-ink-tertiary">
-                  Generate this PPT once now, or schedule it to repeat.
+                  Export this presentation once now, or schedule it to repeat.
                 </span>
               </span>
               <Switch
@@ -852,11 +907,11 @@ export function SetupWizard() {
           <FormSection
             id="delivery"
             title="Delivery"
-            description="Who should receive the generated PPT."
+            description="Who should receive the exported presentation."
             complete={completion.delivery}
           >
             <div>
-              <FieldLabel hint="Optional — notified when the PPT is generated.">
+              <FieldLabel hint="Optional — notified when the presentation is exported.">
                 Email recipients
               </FieldLabel>
               <SubscriberEditor
@@ -902,7 +957,7 @@ export function SetupWizard() {
                 Save draft
               </Button>
               <Button size="sm" onClick={handleSaveAndPreview}>
-                Generate PPT preview
+                Preview presentation
               </Button>
             </div>
           </div>
@@ -917,9 +972,18 @@ function normalizeDraft(draft: SetupDraft): SetupDraft {
     draftSubscribers?: string[];
     publishSubscribers?: string[];
   };
+  const sourceReportId = draft.sourceReportId || DEFAULT_SOURCE_REPORT_ID;
+  const widgetIds =
+    draft.widgetIds?.length > 0
+      ? draft.widgetIds
+      : getReportWidgets(sourceReportId).map((widget) => widget.id);
   return {
     ...DEFAULT_SETUP,
     ...draft,
+    sourceReportId,
+    widgetIds,
+    reportsFolderLinked: Boolean(draft.reportsFolderLinked),
+    reportsFolderName: draft.reportsFolderName ?? "",
     subscribers:
       draft.subscribers ??
       Array.from(
@@ -933,23 +997,23 @@ function normalizeDraft(draft: SetupDraft): SetupDraft {
 
 function validate(draft: SetupDraft): string[] {
   const missing: string[] = [];
-  if (!draft.name.trim()) missing.push("Report name");
-  if (!draft.adTypes.length) missing.push("At least one ad type");
+  if (!draft.sourceReportId) missing.push("Source report");
+  if (!draft.widgetIds.length) missing.push("At least one widget");
+  if (!draft.name.trim()) missing.push("Presentation name");
   if (!draft.retailers.length) missing.push("At least one retailer");
-  if (draft.allyReportUrl.trim() && !draft.allyValidated)
-    missing.push("Validate Ally report link (or clear it)");
-  if (draft.template === "mapped" && !draft.hasTemplateMapping)
-    missing.push("Template mapping (or switch to default)");
   return missing;
 }
 
 function sectionCompletion(draft: SetupDraft): Record<string, boolean> {
   return {
+    report: Boolean(draft.sourceReportId),
+    widgets: draft.widgetIds.length > 0,
     basics: Boolean(draft.name.trim()) && draft.type !== "QBR",
-    scope: draft.adTypes.length > 0 && draft.retailers.length > 0,
-    widgets: true,
-    sources: !draft.allyReportUrl.trim() || draft.allyValidated,
-    template: !(draft.template === "mapped" && !draft.hasTemplateMapping),
+    scope: draft.retailers.length > 0,
+    examples:
+      draft.reportsFolderLinked ||
+      draft.attachments.length > 0 ||
+      draft.additionalContext.trim().length > 0,
     schedule: !draft.recurringEnabled
       ? true
       : Boolean(draft.cadence && draft.time && draft.timezone),

@@ -53,7 +53,7 @@ export function ReportWorkbench() {
               size="sm"
               className="h-8 border-brand-200 text-brand-700 hover:bg-brand-50"
             >
-              <Link href="/auto-deck/setup">PPT</Link>
+              <Link href="/auto-deck/setup">Presentation</Link>
             </Button>
             <button
               type="button"
